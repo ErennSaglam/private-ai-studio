@@ -1,0 +1,10 @@
+{
+  "name": "ajan-paneli",
+  "version": "0.1.0",
+  "description": "Projenin .claude/agents altındaki alt ajanlarını, aralarındaki akışı ve son çalışmalarını sohbetin yanında bir panelde gösterir.",
+  "types": "./types/index.d.ts",
+  "author": {
+    "name": "erensaglam"
+  },
+  "license": "MIT"
+}

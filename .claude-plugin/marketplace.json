@@ -1,0 +1,11 @@
+{
+  "name": "private-ai-studio",
+  "owner": { "name": "erensaglam" },
+  "plugins": [
+    {
+      "name": "ajan-paneli",
+      "source": "./tools/ajan-paneli",
+      "description": "Projenin alt ajanlarını, aralarındaki akışı ve son çalışmalarını Claude Code'da sohbetin yanında bir panelde gösterir."
+    }
+  ]
+}
