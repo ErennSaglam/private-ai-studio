@@ -2,7 +2,7 @@
 
 [← README](../README.md)
 
-> Durum (25 Kasım 2026): Bu doküman genel deney planıdır. İlk uygulaması Türkçe hukuk verisiyle yapıldı: kontrol eğitimi ve Base / LoRA / RAG / LoRA+RAG karşılaştırması tamamlandı, hiperparametre serisi sürüyor. Ölçülen sonuçlar [10-law-qa-experiment.md](10-law-qa-experiment.md) dosyasındadır. Aşağıdaki tablolardaki boş hücreler (`—`) planın genel şablonudur; tahmini veya örnek sonuç yazılmamıştır.
+> Durum (5 Aralık 2026): Bu doküman genel deney planıdır. İlk uygulaması Türkçe hukuk verisiyle yapıldı: kontrol eğitimi ve Base / LoRA / RAG / LoRA+RAG karşılaştırması tamamlandı. Hiperparametre serisi büyük ölçüde tamamlandı (kontrol dahil 6 deneyden 4'ü bitti; rank-16'nın cevap değerlendirmesi eksik, layers-8 çalıştırılmadı). Ölçülen sonuçlar [10-law-qa-experiment.md](10-law-qa-experiment.md) dosyasındadır. Aşağıdaki tablolardaki boş hücreler (`—`) planın genel şablonudur; tahmini veya örnek sonuç yazılmamıştır.
 
 ---
 

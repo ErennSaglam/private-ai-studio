@@ -2,7 +2,7 @@
 
 [← README](../README.md)
 
-> **Durum (25 Kasım 2026):** Kontrol eğitimi, Base / LoRA / RAG / LoRA+RAG karşılaştırması ve bellek ölçümü **tamamlandı**. Hiperparametre serisi **devam ediyor**. Sonuçları bittiğinde §9'a eklenecek.
+> **Durum (5 Aralık 2026):** Kontrol eğitimi, Base / LoRA / RAG / LoRA+RAG karşılaştırması ve bellek ölçümü **tamamlandı**. Hiperparametre serisi **büyük ölçüde tamamlandı**: kontrol dahil 6 deneyden 4'ü (control, lr-5e-6, lr-2e-5, rank-4) baştan sona bitti. rank-16'nın cevap değerlendirmesi eksik, layers-8 henüz çalıştırılmadı. Sonuçlar §9'da.
 > Bu dosyadaki tüm sayılar bu makinede (MacBook Air M3, 16 GB) **ölçülmüştür**. Ölçülmeyen değer yazılmamıştır.
 
 ---
@@ -241,9 +241,9 @@ Tüm cevaplar: `training/results/law-qa/predictions_*.jsonl`.
 | Base model sistem mesajını tekrar ediyor ("Sen Türk hukukunda…") | 1B modelin talimat takibi zayıf | LoRA bu davranışı düzeltti |
 | LoRA cevaplarında tekrar döngüsü ("ceza ceza ceza") | Greedy decoding + küçük model | Ölçüm adil olsun diye `repetition_penalty` kullanılmadı. Kullanıcı arayüzünde denenebilir. |
 
-## 9. Hiperparametre serisi (devam ediyor)
+## 9. Hiperparametre serisi (büyük ölçüde tamamlandı)
 
-Kontrol konfigürasyonundan **tek bir değişken** değiştirilerek 5 eğitim yapılıyor. Konfigürasyonlar `training/configs/series/` altında otomatik üretiliyor.
+Kontrol konfigürasyonundan **tek bir değişken** değiştirilerek 5 ek eğitim planlandı. Aşağıdaki tabloda kontrolle birlikte 6 satır var. Konfigürasyonları `training/run_experiments.py` üretiyor ve `training/configs/series/` altına yazıyor. Script her deneyin config dosyasını o deneyin eğitimi başlamadan hemen önce yazdığı için şu an klasörde 4 dosya var (lr-5e-6, lr-2e-5, rank-4, rank-16); layers-8'in config dosyası henüz oluşmadı.
 
 | Deney | Değişen | En iyi iter | Val loss (min) | Test loss | Token F1 | ROUGE-L | Süre |
 |---|---|---|---|---|---|---|---|
@@ -251,45 +251,80 @@ Kontrol konfigürasyonundan **tek bir değişken** değiştirilerek 5 eğitim ya
 | lr-5e-6 | learning_rate 5e-6 | 200 | 2.007 | 1.988 | 0.422 | 0.419 | 34 dk |
 | lr-2e-5 | learning_rate 2e-5 | 100 | 1.983 | 1.944 | 0.439 | 0.432 | ~35 dk* |
 | rank-4 | rank 4 | 200 | 2.010 | 1.984 | 0.415 | 0.411 | 34 dk |
-| rank-16 | rank 16 | 100 | 1.995 | 1.957 | — | — | ~33 dk |
+| rank-16 | rank 16 | 100 | 1.995 | 1.957 | — | — | 45 dk |
 | layers-8 | num_layers 8 | — | — | — | — | — | Çalıştırılmadı |
 
 \* Kayıtlı süre 9 saat 23 dakika; gece bilgisayar uykuya geçtiği için. Eğitimin kendisi diğerleriyle aynı sürede bitiyor.
 
-rank-16 deneyinin 50 soruluk cevap değerlendirmesi, toplantı öncesinde GPU'yu boşaltmak için yarıda durduruldu; bu yüzden F1 ve ROUGE-L değeri yok. layers-8 deneyi henüz çalıştırılmadı.
+Seri deneylerinin süreleri `run_experiments.log` dosyasındaki eğitim adımı sürelerinden alındı (ör. rank-16: 2 720 sn). Kontrolün süresi §5'teki ayrı ölçümdür.
 
-**Yorum:** Bütün deneylerde test hatası 1.944 ile 1.988 arasında kaldı. Bu farklar 50 soruluk bir test setinde anlamlı sayılacak kadar büyük değil. Öğrenme hızı sonucun kalitesini değil, en iyi noktaya ulaşma hızını değiştirdi: yarıya inince en iyi nokta 100. adımdan 200. adıma kaydı. Rank'ı 16'ya çıkarmak parametre sayısını iki katına çıkardı, ama sonucu değiştirmedi; bu veri için rank 8 yeterli. Her deneyde en iyi sonuç 1–2. epoch'ta geldi, sonrasında model ezberlemeye başladı.
+**Tamamlanma durumu:** control, lr-5e-6, lr-2e-5 ve rank-4 baştan sona tamamlandı (eğitim, en iyi checkpoint seçimi, test loss, 50 soruluk cevap değerlendirmesi). rank-16'nın eğitimi ve test loss ölçümü bitti (`train_rank-16.log`, `test_rank-16_best.log`), ama `evaluate.py` adımı toplantı öncesinde GPU'yu boşaltmak için yarıda durduruldu. Bu yüzden `summary_rank-16.json` oluşmadı, F1 ve ROUGE-L değeri yok ve deney `experiments.json` dosyasına henüz kaydedilmedi. Tablodaki rank-16 sayıları doğrudan `curve_rank-16.json` ve `test_rank-16_best.log` dosyalarından alındı. layers-8 deneyi henüz çalıştırılmadı.
+
+**Yorum:** Bütün deneylerde test hatası 1.944 ile 1.988 arasında kaldı. Bu farklar 50 soruluk bir test setinde anlamlı sayılacak kadar büyük değil. Öğrenme hızı sonucun kalitesini değil, en iyi noktaya ulaşma hızını değiştirdi: yarıya inince en iyi nokta 100. adımdan 200. adıma kaydı. Rank'ı 16'ya çıkarmak eğitilen parametre sayısını iki katına çıkardı (5.636 M → 11.272 M), ama sonucu değiştirmedi; bu veri için rank 8 yeterli. Her deneyde en iyi sonuç 1–2. epoch'ta geldi, sonrasında model ezberlemeye başladı.
 
 ## 10. Yeniden üretme
+
+Bütün komutlar proje klasöründe çalıştırılır. Önce proje klasörüne geçin ve Python ortamını açın:
 
 ```bash
 cd private-ai-studio
 source backend/.venv/bin/activate
-pip install -r training/requirements.txt          # pandas, pyarrow (veri hazırlama için)
-export HF_HUB_OFFLINE=1
+```
 
-# 0) Veriyi indir (bir kez, internet gerekir)
+Veri hazırlama için gereken ek paketleri (pandas, pyarrow) kurun:
+
+```bash
+pip install -r training/requirements.txt
+```
+
+Veriyi kaynağından indirin. Bu adım bir kez yapılır ve internet gerektirir. Veri GitHub deposunda zaten varsa atlanabilir:
+
+```bash
 mkdir -p data/raw/turkish_law_qa
 curl -L -o data/raw/turkish_law_qa/train-00000-of-00001.parquet \
   "https://huggingface.co/datasets/OrionCAF/turkish_law_qa_dataset/resolve/3d30ce39bfc24bc3cc6c2582cb5cfae1fbd20006/data/train-00000-of-00001.parquet"
+```
 
-# 1) Veri hazırlama: temizlik, gruplu split, JSONL, token istatistikleri
+Bundan sonraki adımlar internet gerektirmez. Programların internete çıkmasını kapatın:
+
+```bash
+export HF_HUB_OFFLINE=1
+```
+
+Veriyi hazırlayın: temizlik, gruplu split, JSONL dosyaları ve token istatistikleri.
+
+```bash
 python training/prepare_data.py
+```
 
-# 2) Eğitim öncesi hesaplar
+Eğitim öncesi hesapları (adım, epoch, parametre, bellek) görün:
+
+```bash
 python training/plan.py training/configs/law-qa-lora.yaml
+```
 
-# 3) Baseline test loss (adapter yok)
+Adapter olmadan baseline test loss'u ölçün:
+
+```bash
 mlx_lm.lora --model models/Llama-3.2-1B-Instruct-4bit --data data/law-qa --test \
   --test-batches -1 --batch-size 4 --mask-prompt --max-seq-length 512 --adapter-path ""
+```
 
-# 4) Eğitim (~37 dk)
+Kontrol eğitimini başlatın (yaklaşık 37 dk):
+
+```bash
 mlx_lm.lora -c training/configs/law-qa-lora.yaml 2>&1 | tee training/results/law-qa/train_control.log
+```
 
-# 5) RAG doküman deposu
+RAG için doküman deposunu oluşturun:
+
+```bash
 python training/rag.py build
+```
 
-# 6) Kontrol değerlendirmesi + hiperparametre serisi + rapor
+Kontrol değerlendirmesini ve hiperparametre serisini çalıştırın, ardından raporu üretin. Seri 5 eğitim içerir; bizim ölçümlerimizde her biri 34–45 dakika sürdü.
+
+```bash
 python training/run_experiments.py control series
 python training/report.py
 ```

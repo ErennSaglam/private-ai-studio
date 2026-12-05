@@ -9,5 +9,19 @@
   },
   "enabledPlugins": {
     "ajan-paneli@private-ai-studio": true
+  },
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/docs-sync-check.sh",
+            "timeout": 30,
+            "statusMessage": "Dokümanlar güncel mi kontrol ediliyor..."
+          }
+        ]
+      }
+    ]
   }
 }

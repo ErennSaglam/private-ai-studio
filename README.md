@@ -7,7 +7,7 @@
 | **Danışman** | Cem Ünsalan |
 | **Test edilen bilgisayar** | MacBook Air M3, 16 GB bellek, macOS 26.5 |
 | **Kullanılan model** | Llama 3.2 1B Instruct (4-bit) |
-| **Son güncelleme** | 25 Kasım 2026 |
+| **Son güncelleme** | 5 Aralık 2026 |
 
 ---
 
@@ -27,7 +27,8 @@
 12. [Kavramlar sözlüğü](#12-kavramlar-sözlüğü)
 13. [Ayrıntılı dokümanlar](#13-ayrıntılı-dokümanlar)
 14. [Proje klasörleri](#14-proje-klasörleri)
-15. [Kaynaklar](#15-kaynaklar)
+15. [Claude Code alt ajanları ve ajan paneli](#15-claude-code-alt-ajanları-ve-ajan-paneli)
+16. [Kaynaklar](#16-kaynaklar)
 
 ---
 
@@ -46,6 +47,7 @@ Bu projede bir yapay zekâ modelini tamamen kendi bilgisayarımızda çalıştı
 5. Modeli eğitimden önce ve sonra ölçüp karşılaştırdık.
 6. Modelin dokümanlardan bilgi bularak cevap vermesini sağlayan basit bir arama sistemi (RAG) kurduk.
 7. Eğitilmiş modeli API'ye bağladık. Tek bir ayarla eğitilmiş model ya da orijinal model seçilebiliyor.
+8. Öğrenme hızını ve rank'ı tek tek değiştirerek karşılaştırmalı eğitimler yaptık ([Bölüm 6.5](#65-farklı-ayarlarla-yapılan-eğitimler)).
 
 **En önemli sonuç:** Eğitimden sonra modelin test sorularındaki kararsızlığını gösteren değer (perplexity) **27,6'dan 7,1'e** indi. En iyi cevapları, eğitilmiş modeli doküman aramasıyla birlikte kullandığımızda aldık.
 
@@ -61,7 +63,8 @@ Bu projede bir yapay zekâ modelini tamamen kendi bilgisayarımızda çalıştı
 | Ölçme ve karşılaştırma | ✅ Çalışıyor |
 | Eğitilmiş modelin API'ye bağlanması | ✅ Çalışıyor |
 | Doküman arama (RAG) | 🟡 Basit bir ilk sürüm hazır |
-| Farklı ayarlarla karşılaştırmalı eğitimler | 🟡 5 deneyin 4'ü tamamlandı |
+| Farklı ayarlarla karşılaştırmalı eğitimler | 🟡 Kontrol dahil 6 deneyden 4'ü tamamlandı. rank-16'nın cevap değerlendirmesi eksik, layers-8 henüz çalıştırılmadı. |
+| Claude Code alt ajanları ve ajan paneli | ✅ Eklendi (bkz. [Bölüm 15](#15-claude-code-alt-ajanları-ve-ajan-paneli)) |
 | Kullanıcı girişi ve sohbet geçmişi | ❌ Henüz yok |
 
 ---
@@ -543,6 +546,32 @@ Aynı 50 test sorusunu dört farklı yöntemle cevaplattık:
 
 **Sınırlar:** Kullandığımız model küçük ve test seti 50 sorudan oluşuyor. Benzerlik puanı, cevabın doğru olup olmadığını değil, doğru cevaba ne kadar benzediğini ölçüyor. Cevapların doğruluğunu ayrıca bir insan değerlendirmesiyle ölçmeyi planlıyoruz.
 
+### 6.5 Farklı ayarlarla yapılan eğitimler
+
+Yukarıdaki sonuçlar tek bir ayar setiyle (kontrol eğitimi) alındı. Ayarların sonucu ne kadar etkilediğini görmek için kontrol eğitimini tekrarladık ve her seferinde **yalnızca bir ayarı** değiştirdik. Böylece sonuçtaki bir fark ortaya çıkarsa, onun hangi ayardan geldiği belli olur. Değiştirdiğimiz üç ayar şunlar:
+
+- **Öğrenme hızı (learning rate):** Modelin her eğitim adımında ne kadar değişeceği. Kontrolde 0,00001 (1e-5).
+- **Rank:** LoRA'nın eklediği küçük matrislerin boyutu. Kontrolde 8.
+- **Katman sayısı (num_layers):** LoRA'nın modelin kaç katmanına uygulandığı. Kontrolde 16 katmanın hepsi.
+
+| Deney | Neyi değiştirdik? | En iyi adım | Test hatası | Perplexity | Benzerlik puanı |
+|---|---|---|---|---|---|
+| control | Hiçbirini (kontrol) | 100 | 1,959 | 7,09 | 0,421 |
+| lr-5e-6 | Öğrenme hızını yarıya indirdik | 200 | 1,988 | 7,30 | 0,422 |
+| lr-2e-5 | Öğrenme hızını iki katına çıkardık | 100 | 1,944 | 6,99 | 0,439 |
+| rank-4 | Rank'ı 4'e indirdik | 200 | 1,984 | 7,27 | 0,415 |
+| rank-16 | Rank'ı 16'ya çıkardık | 100 | 1,957 | 7,08 | Ölçülmedi |
+| layers-8 | LoRA'yı yalnızca 8 katmana uyguladık | — | — | — | Çalıştırılmadı |
+
+**Durum:** Altı deneyden dördü (control, lr-5e-6, lr-2e-5, rank-4) baştan sona tamamlandı. rank-16'nın eğitimi ve test hatası ölçümü bitti, ama 50 soruluk cevap değerlendirmesi yarıda durduruldu; bu yüzden benzerlik puanı yok. layers-8 deneyi henüz çalıştırılmadı.
+
+**Bu sonuçlardan ne çıktı?**
+
+- Bütün deneylerde test hatası 1,944 ile 1,988 arasında kaldı. **50 soruluk bir test setinde bu kadar küçük farklar anlamlı sayılmaz.** Yani "lr-2e-5 en iyisi" demek için elimizde yeterli kanıt yok.
+- Öğrenme hızı sonucun kalitesini değil, en iyi ana ne kadar sürede ulaşıldığını değiştirdi. Öğrenme hızı yarıya inince en iyi an 100. adımdan 200. adıma kaydı.
+- Rank'ı 16'ya çıkarmak eğitilen parametre sayısını iki katına çıkardı (5,6 milyondan 11,3 milyona), ama test hatasını değiştirmedi. Bu veri için rank 8 yeterli görünüyor.
+- Her deneyde en iyi an 1. ya da 2. epoch'a denk geldi; sonrasında model ezberlemeye başladı. Bu yüzden sıradaki eğitimleri 1–2 epoch ile yapmayı planlıyoruz.
+
 Deneyin bütün ayrıntıları: [docs/10-law-qa-experiment.md](docs/10-law-qa-experiment.md)
 
 ---
@@ -703,17 +732,19 @@ Ayrıntılar: [docs/08-security-and-offline-operation.md](docs/08-security-and-o
 | 4 | Eğitim verisini hazırlamak | ✅ Tamamlandı |
 | 5 | Modeli LoRA ile eğitmek | ✅ Tamamlandı |
 | 6 | Eğitilmiş modeli API'ye bağlamak | ✅ Tamamlandı |
-| 7 | Farklı ayarlarla karşılaştırmalı eğitimler | 🟡 5 deneyin 4'ü tamamlandı |
+| 7 | Farklı ayarlarla karşılaştırmalı eğitimler | 🟡 Büyük ölçüde tamamlandı: 6 deneyden 4'ü bitti ve sonuçları değerlendirildi ([Bölüm 6.5](#65-farklı-ayarlarla-yapılan-eğitimler)) |
 | 8 | Kapsamlı değerlendirme (insan değerlendirmesi dahil) | 🟡 Kısmen |
 | 9 | Doküman arama (RAG) | 🟡 Basit sürüm hazır |
 | 10 | Kurumsal kullanım (kullanıcı girişi, yetkilendirme, kayıt tutma) | ⏳ Planlandı |
 
 **Sıradaki işler:**
-1. Karşılaştırmalı eğitimlerin sonuçlarını değerlendirmek.
-2. Ezberlemeyi önlemek için modeli 1–2 epoch ile yeniden eğitmek.
-3. Anlam tabanlı doküman arama eklemek ve cevaplarda kaynak göstermek.
-4. Aynı deneyi daha büyük bir modelle (Llama 3.2 3B) tekrarlamak.
-5. Cem Hoca'nın vereceği veriyle aynı süreci çalıştırmak.
+1. rank-16 deneyinin yarıda kalan cevap değerlendirmesini tamamlamak.
+2. layers-8 deneyini (LoRA'yı 16 yerine yalnızca 8 katmana uygulamak) çalıştırmak.
+3. `training/report.py` ile üretilen karşılaştırma raporuna, 50 soruluk test setinde deneyler arasındaki farkların anlamlı olmadığı notunu eklemek. Bu not README'de ve [docs/10](docs/10-law-qa-experiment.md)'da var, raporda henüz yok.
+4. Ezberlemeyi önlemek için modeli 1–2 epoch ile yeniden eğitmek.
+5. Anlam tabanlı doküman arama eklemek ve cevaplarda kaynak göstermek.
+6. Aynı deneyi daha büyük bir modelle (Llama 3.2 3B) tekrarlamak.
+7. Cem Hoca'nın vereceği veriyle aynı süreci çalıştırmak.
 
 ---
 
@@ -800,12 +831,72 @@ private-ai-studio/
 ├── models/                       indirilen model (Git'e eklenmez)
 ├── adapters/                     eğitilmiş adapter dosyaları
 ├── data/                         eğitim verisi (Git'e eklenmez)
-└── docs/                         ayrıntılı dokümanlar
+├── docs/                         ayrıntılı dokümanlar
+├── .claude/
+│   ├── agents/                   Claude Code alt ajanları (7 dosya)
+│   └── settings.json             ajan panelini öneren proje ayarı
+├── .claude-plugin/
+│   └── marketplace.json          repoyu Claude Code'a eklenti kaynağı olarak tanıtır
+└── tools/ajan-paneli/            alt ajanları gösteren Claude Code eklentisi
 ```
 
 ---
 
-## 15. Kaynaklar
+## 15. Claude Code alt ajanları ve ajan paneli
+
+Bu bölüm, projeyi geliştirirken kullandığımız yardımcı araçları anlatır. Uygulamayı kurmak, çalıştırmak veya modeli eğitmek için bunlara **gerek yoktur**; bu bölümü atlayabilirsiniz.
+
+### Claude Code ve alt ajanlar nedir?
+
+**Claude Code**, Anthropic'in geliştirdiği bir yapay zekâ kodlama asistanıdır. Terminalde veya VS Code içinde çalışır; dosyaları okuyabilir, komut çalıştırabilir ve kod yazabilir. Projede deneyleri planlamak, çalıştırmak, sonuçları incelemek ve dokümanları güncel tutmak için kullanıyoruz.
+
+**Alt ajan (subagent)**, Claude Code'un belirli bir işe odaklanmış bir yardımcısıdır. Her alt ajan `.claude/agents/` klasöründe bir Markdown dosyası olarak tanımlanır. Dosyada ajanın görevi, uyması gereken kurallar ve kullanabileceği araçlar yazar. Claude Code, verilen işe uygun ajanı kendisi seçer; isterseniz bir ajanı adıyla da çağırabilirsiniz.
+
+**Önemli:** Claude Code, Anthropic'in sunucularındaki modellerle çalışır. Yani alt ajanlara verilen her şey bilgisayarın dışına çıkar. Bu yüzden ajanlara gizli şirket verisi verilmemelidir. Projenin asıl amacı olan yerel model ise bu araçlardan bağımsızdır ve internetsiz çalışır.
+
+### Projedeki 7 alt ajan
+
+| Ajan | Ne işe yarar? | Dosya değiştirir mi? |
+|---|---|---|
+| `training-planner` | Yeni bir eğitimden önce hedefi, veriyi ve önceki sonuçları inceler. Hangi ayarla, hangi sırayla ve neden eğitileceğini planlar, ayar dosyası (config) taslağı hazırlar. Eğitimi kendisi başlatmaz. | Yalnızca plan ve config taslağı yazar |
+| `experiment-runner` | Hazır planı uygular: eğitim, en iyi anın seçimi, test hatası ölçümü ve cevap değerlendirmesi. Logları kaydeder ve kısa bir özet verir. Yarım kalan bir deneyi tamamlamak için de kullanılır. | Eğitim ve sonuç dosyaları üretir |
+| `experiment-analyst` | `training/results/law-qa` altındaki sonuçları okuyup deneyleri tek tabloda karşılaştırır, ezberlemenin hangi adımda başladığını bulur. Küçük farkları "anlamlı" diye sunmaz. | Hayır |
+| `work-auditor` | Yapılan işi denetler: ayarlar plana uyuyor mu, dokümandaki sayılar loglarla tutuyor mu, deney tekrarlanabilir mi? Sonunda onay veya düzeltme ister. | Hayır |
+| `docs-tr` | README, SUNUM ve `docs/` altındaki Türkçe dokümanları yeni sonuçlara göre günceller. | Evet, dokümanları |
+| `project-manager` | Projedeki bütün gelişmeleri toplar ve proje sahibine kısa bir durum raporu verir: ne yapıldı, ne yarım kaldı, sırada ne var. | Hayır |
+| `cem-hoca-reporter` | Danışman hoca için yapılan işleri sade bir dille anlatan, gönderilmeye hazır bir özet metin hazırlar. Mesajı kendisi göndermez. | Yalnızca özet metni yazar |
+
+Ajanlar genellikle şu sırayla çalışır:
+
+1. `training-planner` planı yazar, `experiment-runner` uygular, `work-auditor` denetler.
+2. `experiment-analyst` sonuçları yorumlar, `docs-tr` dokümanlara işler, `work-auditor` yine denetler.
+3. `project-manager` proje sahibine, `cem-hoca-reporter` danışman hocaya rapor hazırlar.
+
+### Ajan paneli eklentisi
+
+**Ajan paneli**, `tools/ajan-paneli/` klasöründe duran küçük bir Claude Code eklentisidir. Alt ajanları sohbetin yanında açılan bir panelde gösterir. Panelde şunlar var:
+
+- Ajanların hangi sırayla çalıştığını gösteren kısa bir akış şeması.
+- Her ajan için bir kart: adı, Türkçe rolü, kullandığı model ve araçlar, şu anki durumu (boşta, çalışıyor, bitti, hata veya durduruldu), son yaptığı iş ve ne kadar sürdüğü.
+- **Görev ver** ve **Hakkında konuş** düğmeleri. Bu düğmeler kendi başına bir şey göndermez, yalnızca prompt kutusuna hazır bir metin yazar.
+- **Son rapor**, **İzle**, **Durum raporu** ve **Cem Hoca özeti** düğmeleri.
+
+Son çalışmalar ve raporlar oturumlar arasında saklanır.
+
+**Nasıl açılır?** Projedeki `.claude/settings.json` dosyası, bu repoyu bir eklenti kaynağı olarak tanıtır ve ajan panelini etkinleştirir. Bu yüzden proje klasöründe Claude Code'u açtığınızda Claude Code eklentiyi kurmayı önerir; onay vermeniz yeterlidir. Panel her oturumun başında kendiliğinden açılır. Kapatırsanız prompt kutusuna `/ajanlar` yazarak yeniden açabilirsiniz.
+
+Öneri çıkmazsa eklentiyi elle kurabilirsiniz. Proje klasöründe Claude Code'u açın ve prompt kutusuna şu iki satırı sırayla yazın. İlk satır bu repoyu eklenti kaynağı olarak ekler, ikinci satır paneli kurar:
+
+```text
+/plugin marketplace add ./
+/plugin install ajan-paneli@private-ai-studio
+```
+
+Panelin kodu `tools/ajan-paneli/hooks/register.tsx` dosyasındadır. Ayrıntılar: [tools/ajan-paneli/README.md](tools/ajan-paneli/README.md)
+
+---
+
+## 16. Kaynaklar
 
 - Referans proje: <https://github.com/MoAshour93/MLX_Finetuning>
 - Referans video: <https://www.youtube.com/watch?v=Tam_i5mkCiQ> (izlenemedi)

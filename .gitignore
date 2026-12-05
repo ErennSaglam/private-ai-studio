@@ -35,5 +35,9 @@ frontend/dist/
 .env
 .env.*
 
+# Claude Code hook state (local, per machine)
+.claude/state/
+.claude/settings.local.json
+
 # macOS
 .DS_Store
